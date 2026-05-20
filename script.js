@@ -66,9 +66,8 @@ const mapBackgrounds = {
     "rp_ww1_siegfriedtrenches_b02": "maps/rp_ww1_siegfriedtrenches_b02.png"
 };
 
-// Инициализация аудио
 const audio = document.getElementById('loading-music');
-audio.volume = 0.2; // Снижаем громкость вдвойне
+audio.volume = 0.1;
 const logoContainer = document.getElementById('logo-container');
 const progressBar = document.getElementById('progress-bar');
 const statusText = document.getElementById('status');
