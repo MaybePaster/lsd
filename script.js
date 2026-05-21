@@ -67,7 +67,7 @@ const mapBackgrounds = {
 };
 
 const audio = document.getElementById('loading-music');
-audio.volume = 0.1;
+audio.volume = 0.02;
 const logoContainer = document.getElementById('logo-container');
 const progressBar = document.getElementById('progress-bar');
 const statusText = document.getElementById('status');
