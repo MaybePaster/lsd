@@ -63,7 +63,8 @@ const mapNames = {
     "rp_siberia_v1": "СИБИРИ",
     "rp_valkyrie_forest_v1": "ЛЕСАХ ВАЛЬКИРИИ",
     "rp_ww1_siegfriedtrenches_b02": "ОКОПАХ",
-    "cl_map": "НЕИЗВЕСТНОЙ ТЕРРИТОРИИ"
+    "cl_map": "НЕИЗВЕСТНОЙ ТЕРРИТОРИИ",
+    "rp_nikaleninsk_ft1": "ПОКРОВСКА",
 };
 
 const mapBackgrounds = {
