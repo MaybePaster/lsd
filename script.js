@@ -8,16 +8,37 @@ let neededFiles = 0;
 
 // Плейлист (добавьте сюда названия своих файлов)
 const playlist = [
+    'music/Billie Jean.mp3',
+    'music/CMH x LIDA - СТИКЕР.mp3',
+    'music/Dschinghis Khan - Moskau (Russian, English, German & Spanish Lyrics).mp3',
     'music/Eiffel 65 - Blue (Da Ba Dee) [Gabry Ponte Ice Pop Mix] (Original Video with subtitles).mp3',
     'music/Erica I dont know nightcore.mp3',
-    'music/Give it to me - Timbaland(Zoolander Phonk Version - Tailun).mp3',
     'music/GYM HARDSTYLE - Katy Perry ＂California Girls＂ Hardstyle Remix (4K).mp3',
+    'music/Give it to me - Timbaland(Zoolander Phonk Version - Tailun).mp3',
     'music/I FOUND IT (PoPiPo JUMPSTYLE).mp3',
     'music/Just Dance (Hardstyle Remix) (SPED UP).mp3',
+    'music/Kanye West & Lil Pump - I Love It feat. Adele Givens [Official Music Video].mp3',
+    'music/LIL MORTY - CHOPPA ON ME (Official Video).mp3',
+    'music/Lil Uzi Vert - Just Wanna Rock [Official Music Video].mp3',
     'music/Loco Loco  - It Burns! Burns! Burns!.mp3',
+    'music/Los Del Rio - Macarena (Lyrics).mp3',
     'music/MAGAZ21 - ЕСЛИ В СЕРДЦЕ ЖИВЕТ ХАРДКОР.mp3',
+    'music/Nirvana - Lithium (Official Music Video).mp3',
+    'music/Nirvana - Smells Like Teen Spirit (Official Music Video).mp3',
     'music/O-Zone - Dragostea Din Tei [Official Video].mp3',
     'music/OXXXYMIRON — МОХ.mp3',
+    'music/Rammstein - Links 2 3 4 (Official 4K Video).mp3',
+    'music/ThxSoMch - Hate. (Official Music Video).mp3',
+    'music/VILLIAN - Случайно Наступил На Шприц (official music video).mp3',
+    'music/XXXTENTACION - BAD! (Official Music Video).mp3',
+    'music/Горгород.fm.mp3',
+    'music/Макс Корж - Горы по колено (Official video).mp3',
+    'music/Песняры - Косил Ясь конюшину (1971).mp3',
+    'music/Пророк Санбой и Хиккан  Animal ДжаZ - Три полоски AI Cover.mp3',
+    'music/СЕРЕГА ПИРАТ - НЕГРЫ ИЗВИНИТЕ (СЛИВ ТРЕКА).mp3',
+    'music/Слава КПСС  - Каифоград (Summer Music Video 2024).mp3',
+    'music/Хаски - Живая вода.mp3',
+    'music/Хаски - Я боюсь.mp3',
     'music/элджей - рваные джинсы bass boosted earrape remix.mp3'
 ];
 
