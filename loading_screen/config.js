@@ -9,7 +9,7 @@ window.LOADING_CONFIG = {
     backgroundColor: '#0b0c10',
 
     // Подпись под SVG-логотипом (можно оставить пустой)
-    logoSubtext: 'NX // RP',
+    logoSubtext: 'FRONT TEAM',
 
     // Значения по умолчанию до вызова GMod GameDetails()
     defaultServerName: 'FRONT TEAM // MILITARY RP',
@@ -31,20 +31,14 @@ window.LOADING_CONFIG = {
      * Источники для видеосетки / слайдшоу.
      * Поддерживаются типы 'video' (mp4/webm) и 'image' (png/jpg/webp).
      * Если массив пуст или файлы недоступны, автоматически включается атмосферный процедурный фон.
-     *
-     * Пример добавления своих медиафайлов:
-     * { type: 'video', src: 'media/clip1.webm' },
-     * { type: 'image', src: 'media/shot1.jpg' },
      */
     mediaSlides: [
-        // По умолчанию использует скриншоты карт из родительской папки ../maps/,
-        // если loading_screen развёрнут рядом с ними. Замените на media/*.webm при желании.
-        { type: 'image', src: '../maps/rp_ft_kharkiv_v1.png' },
-        { type: 'image', src: '../maps/rp_ft_izum.png' },
-        { type: 'image', src: '../maps/rp_cherno_v3.png' },
-        { type: 'image', src: '../maps/ft_belostock_v1.png' },
-        { type: 'image', src: '../maps/awm_nikaleninsk.png' },
-        { type: 'image', src: '../maps/rp_ft_snow_pripyat.png' }
+        { type: 'image', src: '../maps/rp_ww1_siegfriedtrenches_b02.png' },
+        { type: 'image', src: '../maps/rp_ft_snow_pripyat.png' },
+        { type: 'image', src: '../maps/gm_puzilovo.png' },
+        { type: 'image', src: '../maps/rp_valkyrie_forest_v1.png' },
+        { type: 'image', src: '../maps/rp_ft_izum_4.png' },
+        { type: 'image', src: '../maps/awm_nikaleninsk.png' }
     ],
 
     // Элементы бегущей новостной строки внизу экрана
@@ -56,7 +50,7 @@ window.LOADING_CONFIG = {
         'СЛЕДИТЕ ЗА НОВОСТЯМИ И ОБНОВЛЕНИЯМИ СЕРВЕРА В НАШЕМ DISCORD'
     ],
 
-    // Перевод стандартных статусов GMod (опционально; оставьте пустым для оригинала)
+    // Перевод стандартных статусов GMod (опционально)
     statusTranslations: {
         'Retrieving server info...': 'Получение информации о сервере...',
         'Getting Addon info': 'Проверка аддонов Workshop...',
@@ -70,4 +64,3 @@ window.LOADING_CONFIG = {
     // Автоматический демо-режим при открытии index.html в обычном браузере (не в GMod)
     enableBrowserDemo: true
 };
-
