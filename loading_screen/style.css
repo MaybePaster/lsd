@@ -137,7 +137,7 @@ body.is-finishing .bg-grid {
     pointer-events: none;
 }
 
-/* Вуаль плавного затемнения перед перехватом первого кадра в Lua */
+/* Быстрая вуаль затемнения (0.32с), чтобы полностью завершиться ДО фриза "Starting Lua..." */
 .handoff-veil {
     position: fixed;
     inset: 0;
@@ -145,7 +145,7 @@ body.is-finishing .bg-grid {
     background-color: var(--bg);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.85s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body.is-finishing .handoff-veil {
@@ -187,7 +187,7 @@ body.is-finishing .handoff-veil {
     background: var(--accent);
     transform-origin: bottom center;
     transform: scaleY(0);
-    transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     z-index: 1;
 }
 
@@ -196,7 +196,7 @@ body.is-finishing .handoff-veil {
     inset: -2px;
     border: 2px solid var(--accent);
     opacity: 0;
-    transition: opacity 0.6s ease;
+    transition: opacity 0.3s ease;
     z-index: 3;
     pointer-events: none;
 }
@@ -302,11 +302,11 @@ body.is-finishing .logo-subtext {
     letter-spacing: 0.3em;
     color: var(--text-dim);
     text-transform: uppercase;
-    transition: opacity 0.5s ease, color 0.5s ease;
+    transition: opacity 0.25s ease, color 0.25s ease;
 }
 
 body.is-finishing .handoff-caption {
-    color: rgba(245, 247, 250, 0.8);
+    opacity: 0;
 }
 
 /* =========================================================
@@ -320,7 +320,7 @@ body.is-finishing .handoff-caption {
     z-index: 25;
     background: linear-gradient(to top, rgba(11, 12, 16, 0.96) 0%, rgba(11, 12, 16, 0.78) 70%, transparent 100%);
     padding: 36px 40px 0 40px;
-    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 body.is-finishing .bottom-bar {

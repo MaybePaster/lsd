@@ -1,15 +1,15 @@
 --[[
-    Seamless Intro — Клиентская часть (v2: плавная кинематографичная хореография)
-    1. Мгновенный перехват первого кадра через DrawOverlay (1-в-1 с финалом sv_loadingurl)
-    2. Плавное проявление размытого 3D-мира через pp/blurscreen + мягкая виньетка
-    3. Облет камеры (CalcView) и беспрерывный EaseInOutQuart перелёт прямо в глаза игрока
-    4. Синхронное растворение логотипа, расфокуса и удаление временных хуков (hook.Remove)
+    Seamless Intro — Клиентская часть (v3: бесшовная синхронизация HTML -> Lua -> Мир)
+    1. Пиксель-в-пиксель подхватывает финальный кадр sv_loadingurl (#0b0c10 + залитый квадрат 148*ScrH/1080)
+    2. Ждёт стабилизации FPS после InitPostEntity, затем плавно открывает размытый 3D-облет (RenderScreenspaceEffects)
+    3. Выполняет непрерывное пикирование камеры (EaseInOutQuart) в глаза игрока или в меню персонажа
+    4. Поддерживает плавный перелёт после выбора персонажа в CharacterSystem (SeamlessIntro_StartSwoop)
 ]]
 
-local blurMat  = Material("pp/blurscreen")
-local gradUp   = Material("vgui/gradient-u")
-local gradDown = Material("vgui/gradient-d")
-local gradLeft = Material("vgui/gradient-l")
+local blurMat   = Material("pp/blurscreen")
+local gradUp    = Material("vgui/gradient-u")
+local gradDown  = Material("vgui/gradient-d")
+local gradLeft  = Material("vgui/gradient-l")
 local gradRight = Material("vgui/gradient-r")
 
 local STATE_HOLDING = 1
@@ -19,6 +19,7 @@ local STATE_DONE    = 3
 local HOOK_CALC_VIEW   = "SeamlessIntro_CalcView"
 local HOOK_HUD_SHOULD  = "SeamlessIntro_HUDShouldDraw"
 local HOOK_HIDE_VM     = "SeamlessIntro_HideViewModel"
+local HOOK_WORLD_BLUR  = "SeamlessIntro_WorldBlur"
 local HOOK_OVERLAY     = "SeamlessIntro_DrawOverlay"
 local HOOK_THINK       = "SeamlessIntro_Think"
 
@@ -38,8 +39,8 @@ local function EnsureFonts()
     })
     surface.CreateFont("SeamlessIntro_Status", {
         font = "Montserrat Regular",
-        size = math.max(11, math.Round(12 * scale)),
-        weight = 500,
+        size = math.max(10, math.Round(11 * scale)),
+        weight = 600,
         antialias = true,
         extended = true
     })
@@ -52,13 +53,18 @@ local state = {
     clientReadySent = false,
     serverReady = false,
     exitToMenu = false,
+    isCharSwoop = false,
 
     startTime = RealTime(),
     initTime = nil,
+    revealStartTime = nil,
+    stableFrameCount = 0,
+
     exitStartTime = nil,
     exitStartVeil = nil,
     exitStartBlur = nil,
     exitStartFill = nil,
+    exitStartVig = nil,
 
     blurStrength = 7.5,
     logoAlpha = 255,
@@ -67,6 +73,7 @@ local state = {
     logoFill = 1,
     veilAlpha = 255,
     vignetteAlpha = 0,
+    captionAlpha = 0,
     camBlend = 0,
 
     cachedLogoMat = nil,
@@ -87,7 +94,6 @@ local function EaseOutCubic(t)
     return 1 - math.pow(1 - t, 3)
 end
 
--- Нулевая скорость в начале (t=0) и в конце (t=1) — никаких рывков камеры
 local function EaseInOutQuart(t)
     t = math.Clamp(t, 0, 1)
     if t < 0.5 then
@@ -103,6 +109,36 @@ local function GetLogoMaterial(path)
         state.cachedLogoMat = Material(path, "smooth mips")
     end
     return state.cachedLogoMat
+end
+
+-- Отрисовка текста с межбуквенным интервалом (совпадает с CSS letter-spacing)
+local function DrawSpacedText(text, font, cx, cy, col, spacing)
+    surface.SetFont(font)
+    surface.SetTextColor(col.r, col.g, col.b, col.a)
+
+    local len = utf8.len(text) or #text
+    local chars = {}
+    local totalW = 0
+    local maxH = 0
+
+    for _, code in utf8.codes(text) do
+        local ch = utf8.char(code)
+        local cw, chH = surface.GetTextSize(ch)
+        chars[#chars + 1] = { ch = ch, w = cw }
+        totalW = totalW + cw
+        if chH > maxH then maxH = chH end
+    end
+    if #chars > 1 then
+        totalW = totalW + spacing * (#chars - 1)
+    end
+
+    local curX = math.Round(cx - totalW * 0.5)
+    local curY = math.Round(cy - maxH * 0.5)
+    for i = 1, #chars do
+        surface.SetTextPos(curX, curY)
+        surface.DrawText(chars[i].ch)
+        curX = curX + chars[i].w + spacing
+    end
 end
 
 local function DrawScreenBlur(amount, passes)
@@ -145,6 +181,19 @@ local function DrawVignette(scrW, scrH, alpha)
     end
 end
 
+local function DrawSquareGlow(x, y, size, col, intensity)
+    if intensity <= 0.02 then return end
+    local passes = {
+        { pad = 28, a = 10 },
+        { pad = 18, a = 18 },
+        { pad = 9,  a = 28 }
+    }
+    for _, p in ipairs(passes) do
+        surface.SetDrawColor(col.r, col.g, col.b, math.Round(p.a * intensity))
+        surface.DrawRect(x - p.pad, y - p.pad, size + p.pad * 2, size + p.pad * 2)
+    end
+end
+
 -- Отрисовка векторной буквы "N" 1-в-1 по пропорциям SVG-плейсхолдера из loading_screen/index.html
 local function DrawVectorLogoMark(cx, cy, size, col)
     local svgSize = size * 0.48
@@ -166,7 +215,6 @@ local function DrawVectorLogoMark(cx, cy, size, col)
     })
 end
 
--- Угловые тактические засечки (совпадают с CSS .corner-* в loading_screen/style.css)
 local function DrawCornerBrackets(x, y, size, offset, len, thick, col)
     surface.SetDrawColor(col.r, col.g, col.b, col.a)
     local x1 = x - offset
@@ -174,16 +222,12 @@ local function DrawCornerBrackets(x, y, size, offset, len, thick, col)
     local x2 = x + size + offset
     local y2 = y + size + offset
 
-    -- Top-Left
     surface.DrawRect(x1, y1, len, thick)
     surface.DrawRect(x1, y1, thick, len)
-    -- Top-Right
     surface.DrawRect(x2 - len, y1, len, thick)
     surface.DrawRect(x2 - thick, y1, thick, len)
-    -- Bottom-Left
     surface.DrawRect(x1, y2 - thick, len, thick)
     surface.DrawRect(x1, y2 - len, thick, len)
-    -- Bottom-Right
     surface.DrawRect(x2 - len, y2 - thick, len, thick)
     surface.DrawRect(x2 - thick, y2 - len, thick, len)
 end
@@ -238,6 +282,7 @@ local function CleanupHooks()
     hook.Remove("CalcView", HOOK_CALC_VIEW)
     hook.Remove("HUDShouldDraw", HOOK_HUD_SHOULD)
     hook.Remove("PreDrawViewModel", HOOK_HIDE_VM)
+    hook.Remove("RenderScreenspaceEffects", HOOK_WORLD_BLUR)
     hook.Remove("DrawOverlay", HOOK_OVERLAY)
     hook.Remove("Think", HOOK_THINK)
 
@@ -251,7 +296,6 @@ local function OnCalcView(ply, origin, angles, fov, znear, zfar)
     if state.phase == STATE_DONE or not state.clientInitialized then return end
     if not IsValid(ply) then return end
 
-    -- Непрерывно обновляем точку облёта, чтобы переход в перелёт был без скачка скорости
     local flyPos, flyAng, flyFOV = ComputeFlyoverView(ply)
 
     if state.phase == STATE_HOLDING then
@@ -263,7 +307,6 @@ local function OnCalcView(ply, origin, angles, fov, znear, zfar)
         }
     end
 
-    -- STATE_EXITING: плавное EaseInOutQuart пикирование прямо в глаза игрока (0 рывка в начале и конце)
     local cfg = GetCfg()
     local rollMax = tonumber(cfg.Camera and cfg.Camera.ExitRollAmount) or 2.2
     local t = EaseInOutQuart(state.camBlend)
@@ -291,7 +334,8 @@ local function OnHUDShouldDraw(name)
     if hudCfg.Whitelist and hudCfg.Whitelist[name] then
         return
     end
-    if hudCfg.HideAll ~= false then
+    -- Плавно возвращаем HUD только в самом конце посадки камеры
+    if hudCfg.HideAll ~= false and (state.phase == STATE_HOLDING or state.camBlend < 0.78) then
         return false
     end
 end
@@ -303,13 +347,22 @@ local function OnPreDrawViewModel()
     end
 end
 
+-- Блюрим ИМЕННО 3D-мир до отрисовки VGUI (char.fr остаётся кристально чётким!)
+local function OnRenderScreenspaceEffects()
+    if state.phase == STATE_DONE or not state.clientInitialized then return end
+    local cfg = GetCfg()
+    local blurCfg = cfg.Blur or {}
+    if blurCfg.Enabled ~= false and state.blurStrength > 0.02 then
+        DrawScreenBlur(state.blurStrength, math.max(1, tonumber(blurCfg.Passes) or 5))
+    end
+end
+
 local function OnDrawOverlay()
     if state.phase == STATE_DONE then return end
     EnsureFonts()
 
     local cfg = GetCfg()
     local vis = cfg.Visuals or {}
-    local blurCfg = cfg.Blur or {}
 
     local scrW, scrH = ScrW(), ScrH()
     local bgCol = vis.BackgroundColor or Color(11, 12, 16)
@@ -317,19 +370,14 @@ local function OnDrawOverlay()
     local txtCol = vis.TextColor or Color(245, 247, 250)
     local subCol = vis.SubTextColor or Color(245, 247, 250, 175)
 
-    -- 1. Размытие мира в реальном времени (pp/blurscreen)
-    if state.clientInitialized and blurCfg.Enabled ~= false and state.blurStrength > 0.02 then
-        DrawScreenBlur(state.blurStrength, math.max(1, tonumber(blurCfg.Passes) or 5))
-    end
-
-    -- 2. Затемняющая подложка + мягкая виньетка по краям
+    -- Затемняющая подложка + виньетка
     if state.veilAlpha > 0.5 then
         surface.SetDrawColor(bgCol.r, bgCol.g, bgCol.b, math.Clamp(math.Round(state.veilAlpha), 0, 255))
         surface.DrawRect(0, 0, scrW, scrH)
     end
     DrawVignette(scrW, scrH, state.vignetteAlpha)
 
-    -- 3. Центральный квадратный логотип с плавной анимацией заливки и засечек
+    -- Центральный квадратный логотип (1-в-1 с CSS loading_screen/)
     if state.logoAlpha > 0.5 then
         local lAlpha = math.Clamp(math.Round(state.logoAlpha), 0, 255)
         local scale = scrH / 1080
@@ -341,18 +389,21 @@ local function OnDrawOverlay()
         local cx = x + boxSize * 0.5
         local cy = y + boxSize * 0.5
 
-        -- Полупрозрачная подложка рамки (как в .logo-square)
+        -- Мягкое свечение вокруг квадрата (совпадает с CSS box-shadow)
+        DrawSquareGlow(x, y, boxSize, accCol, (lAlpha / 255) * state.logoFill)
+
+        -- Полупрозрачная подложка рамки
         surface.SetDrawColor(bgCol.r, bgCol.g, bgCol.b, math.Round(lAlpha * 0.78))
         surface.DrawRect(x, y, boxSize, boxSize)
 
-        -- Акцентная заливка снизу вверх (плавно опускается при раскрытии мира)
+        -- Акцентная заливка снизу вверх
         if state.logoFill > 0.005 then
             local fillH = math.Round(boxSize * math.Clamp(state.logoFill, 0, 1))
             surface.SetDrawColor(accCol.r, accCol.g, accCol.b, lAlpha)
             surface.DrawRect(x, y + (boxSize - fillH), boxSize, fillH)
         end
 
-        -- Рамка квадрата (переходит от акцентной к тонкой белой по мере спада заливки)
+        -- Рамка квадрата
         local br = Lerp(state.logoFill, 255, accCol.r)
         local bg = Lerp(state.logoFill, 255, accCol.g)
         local bb = Lerp(state.logoFill, 255, accCol.b)
@@ -360,16 +411,7 @@ local function OnDrawOverlay()
         surface.SetDrawColor(br, bg, bb, math.Round(lAlpha * ba))
         surface.DrawOutlinedRect(x, y, boxSize, boxSize, border)
 
-        -- Бегущая полоска активности внизу квадрата во время ожидания мира
-        if state.phase == STATE_HOLDING and state.logoFill < 0.35 then
-            local sweep = (RealTime() * 0.85) % 1
-            local barW = math.Round(boxSize * 0.35)
-            local barX = x + math.Round((boxSize - barW) * sweep)
-            surface.SetDrawColor(accCol.r, accCol.g, accCol.b, math.Round(lAlpha * 0.9))
-            surface.DrawRect(barX, y + boxSize - border, barW, border)
-        end
-
-        -- Тактические угловые засечки
+        -- Угловые тактические засечки (offset 8px, len 12px как в CSS .corner-*)
         local bracketOffset = math.Round(8 * scale)
         local bracketLen = math.max(8, math.Round(12 * scale))
         DrawCornerBrackets(
@@ -385,39 +427,27 @@ local function OnDrawOverlay()
             surface.DrawTexturedRect(x + pad, y + pad, boxSize - pad * 2, boxSize - pad * 2)
         else
             local hasSub = isstring(vis.LogoSubText) and vis.LogoSubText ~= ""
-            local markOffsetY = hasSub and math.Round(-boxSize * 0.06) or 0
-            DrawVectorLogoMark(cx, cy + markOffsetY, boxSize, Color(txtCol.r, txtCol.g, txtCol.b, lAlpha))
+            local markCenterY = hasSub and (cy - boxSize * 0.071) or cy
+            DrawVectorLogoMark(cx, markCenterY, boxSize, Color(txtCol.r, txtCol.g, txtCol.b, lAlpha))
 
             if hasSub then
-                draw.SimpleText(
-                    vis.LogoSubText,
-                    "SeamlessIntro_Sub",
-                    cx,
-                    y + boxSize - math.Round(boxSize * 0.14),
-                    Color(txtCol.r, txtCol.g, txtCol.b, math.Round(lAlpha * 0.85)),
-                    TEXT_ALIGN_CENTER,
-                    TEXT_ALIGN_CENTER
-                )
+                local subY = y + boxSize * 0.767
+                local spacing = math.max(1, math.Round(2.6 * scale))
+                local subA = math.Round(lAlpha * Lerp(state.logoFill, 0.65, 0.92))
+                DrawSpacedText(vis.LogoSubText, "SeamlessIntro_Sub", cx, subY, Color(txtCol.r, txtCol.g, txtCol.b, subA), spacing)
             end
         end
 
-        -- Статусная подпись под логотипом
-        local statusText = vis.TextInitializing or "СИНХРОНИЗАЦИЯ С СЕРВЕРОМ..."
-        if state.phase == STATE_EXITING then
-            statusText = vis.TextEnteringWorld or "ВХОД В ИГРУ"
-        elseif state.clientInitialized and not state.serverReady then
-            statusText = vis.TextWaitingCharacter or "ПОДГОТОВКА ПЕРСОНАЖА..."
+        -- Статусная подпись появляется мягко только ПОСЛЕ начала раскрытия мира (на Frame 0 равна 0 — 1-в-1 с loading_screen)
+        if state.captionAlpha > 1 then
+            local statusText = vis.TextWaitingCharacter or "ПОДГОТОВКА ПЕРСОНАЖА..."
+            if state.phase == STATE_EXITING then
+                statusText = vis.TextEnteringWorld or "ВХОД В ИГРУ"
+            end
+            local cAlpha = math.Clamp(math.Round((lAlpha / 255) * state.captionAlpha), 0, 255)
+            local spacing = math.max(1, math.Round(3.0 * scale))
+            DrawSpacedText(statusText, "SeamlessIntro_Status", cx, y + boxSize + math.Round(28 * scale), Color(subCol.r, subCol.g, subCol.b, cAlpha), spacing)
         end
-
-        draw.SimpleText(
-            statusText,
-            "SeamlessIntro_Status",
-            cx,
-            y + boxSize + math.Round(24 * scale),
-            Color(subCol.r, subCol.g, subCol.b, math.Round(lAlpha * 0.85)),
-            TEXT_ALIGN_CENTER,
-            TEXT_ALIGN_TOP
-        )
     end
 end
 
@@ -431,11 +461,11 @@ local function OnThink()
 
     local now = RealTime()
     local maxBlur = tonumber(blurCfg.MaxStrength) or 7.5
-    local tintAlpha = tonumber(vis.WorldTintAlpha) or 95
+    local tintAlpha = state.isCharSwoop and 45 or (tonumber(vis.WorldTintAlpha) or 95)
     local vigMax = tonumber(vis.VignetteAlpha) or 185
 
     if state.phase == STATE_HOLDING then
-        state.logoAlpha = 255
+        state.logoAlpha = state.isCharSwoop and 0 or 255
         state.logoScale = 1
         state.logoOffsetY = 0
         state.camBlend = 0
@@ -443,54 +473,77 @@ local function OnThink()
         if state.clientInitialized and state.initTime then
             local sinceInit = now - state.initTime
             local revealDelay = tonumber(timings.RevealBlurDelay) or 0.35
-            local revealDur = math.max(0.15, tonumber(timings.RevealBlurDuration) or 0.95)
+            local revealDur = math.max(0.15, tonumber(timings.RevealBlurDuration) or 0.9)
+            local maxFreezeWait = tonumber(timings.MaxInitFreezeWait) or 2.0
 
-            if sinceInit <= revealDelay then
+            -- Ждём минимальную паузу и стабилизацию FPS перед раскрытием мира
+            if not state.revealStartTime and sinceInit >= revealDelay then
+                if timings.WaitForStableFPS == false or sinceInit >= maxFreezeWait then
+                    state.revealStartTime = now
+                else
+                    if FrameTime() < 0.055 then
+                        state.stableFrameCount = state.stableFrameCount + 1
+                    else
+                        state.stableFrameCount = 0
+                    end
+                    if state.stableFrameCount >= 4 then
+                        state.revealStartTime = now
+                    end
+                end
+            end
+
+            if not state.revealStartTime then
                 state.veilAlpha = 255
                 state.vignetteAlpha = 0
                 state.blurStrength = maxBlur
                 state.logoFill = 1
+                state.captionAlpha = 0
             else
-                local revealT = EaseOutCubic((sinceInit - revealDelay) / revealDur)
+                local sinceReveal = now - state.revealStartTime
+                local revealT = EaseOutCubic(sinceReveal / revealDur)
                 state.veilAlpha = Lerp(revealT, 255, tintAlpha)
                 state.vignetteAlpha = Lerp(revealT, 0, vigMax)
                 state.blurStrength = maxBlur
-                -- Акцентная заливка мягко стекает вниз, открывая обводку и размытый мир
                 state.logoFill = Lerp(revealT, 1, 0)
-            end
+                state.captionAlpha = Lerp(revealT, 0, 175)
 
-            local minHold = tonumber(timings.MinHoldDuration) or 1.4
-            if state.serverReady and sinceInit >= minHold then
-                state.phase = STATE_EXITING
-                state.exitStartTime = now
-                state.exitStartVeil = state.veilAlpha
-                state.exitStartBlur = state.blurStrength
-                state.exitStartFill = state.logoFill
+                local minHold = tonumber(timings.MinHoldDuration) or 1.4
+                if state.serverReady and sinceReveal >= minHold * 0.65 then
+                    state.phase = STATE_EXITING
+                    state.exitStartTime = now
+                    state.exitStartVeil = state.veilAlpha
+                    state.exitStartBlur = state.blurStrength
+                    state.exitStartFill = state.logoFill
+                    state.exitStartVig = state.vignetteAlpha
+                end
             end
         else
             state.veilAlpha = 255
             state.vignetteAlpha = 0
             state.blurStrength = maxBlur
             state.logoFill = 1
+            state.captionAlpha = 0
         end
     elseif state.phase == STATE_EXITING then
-        local fadeDur = math.max(0.8, tonumber(timings.FadeOutDuration) or 2.8)
+        local fadeDur = state.isCharSwoop and 2.2 or math.max(0.8, tonumber(timings.FadeOutDuration) or 2.8)
         local rawT = math.Clamp((now - (state.exitStartTime or now)) / fadeDur, 0, 1)
 
-        -- 1. Логотип уходит первым (0.0 -> 0.62): лёгкое сжатие и уход вверх
-        local logoT = EaseOutCubic(math.Clamp(rawT / 0.62, 0, 1))
-        state.logoAlpha = Lerp(logoT, 255, 0)
-        state.logoScale = Lerp(logoT, 1.0, 0.88)
-        state.logoOffsetY = Lerp(logoT, 0, -16)
-        state.logoFill = Lerp(logoT, state.exitStartFill or 0, 0)
+        if not state.isCharSwoop then
+            local logoT = EaseOutCubic(math.Clamp(rawT / 0.58, 0, 1))
+            state.logoAlpha = Lerp(logoT, 255, 0)
+            state.logoScale = Lerp(logoT, 1.0, 0.88)
+            state.logoOffsetY = Lerp(logoT, 0, -16)
+            state.logoFill = Lerp(logoT, state.exitStartFill or 0, 0)
+            state.captionAlpha = Lerp(logoT, 175, 0)
+        else
+            state.logoAlpha = 0
+        end
 
-        -- 2. Размытие и затемнение растворяются плавно вслед за логотипом (0.1 -> 1.0)
-        local blurT = SmoothStep(math.Clamp((rawT - 0.1) / 0.9, 0, 1))
+        local blurT = SmoothStep(math.Clamp((rawT - 0.08) / 0.92, 0, 1))
         state.blurStrength = Lerp(blurT, state.exitStartBlur or maxBlur, 0)
         state.veilAlpha = Lerp(blurT, state.exitStartVeil or tintAlpha, 0)
-        state.vignetteAlpha = Lerp(blurT, vigMax, 0)
+        state.vignetteAlpha = Lerp(blurT, state.exitStartVig or vigMax, 0)
 
-        -- 3. Камера непрерывно пикирует в глаза игрока (кривая EaseInOutQuart в CalcView)
         state.camBlend = rawT
 
         if rawT >= 1 then
@@ -506,12 +559,11 @@ local function RegisterHooks()
     hook.Add("CalcView", HOOK_CALC_VIEW, OnCalcView)
     hook.Add("HUDShouldDraw", HOOK_HUD_SHOULD, OnHUDShouldDraw)
     hook.Add("PreDrawViewModel", HOOK_HIDE_VM, OnPreDrawViewModel)
+    hook.Add("RenderScreenspaceEffects", HOOK_WORLD_BLUR, OnRenderScreenspaceEffects)
     hook.Add("DrawOverlay", HOOK_OVERLAY, OnDrawOverlay)
     hook.Add("Think", HOOK_THINK, OnThink)
 end
 
--- Мгновенный запуск при инициализации клиентского Lua (до InitPostEntity).
--- При горячей перезагрузке скрипта на уже загруженном клиенте не блокируем экран.
 if not IsValid(LocalPlayer()) then
     RegisterHooks()
 else
@@ -541,21 +593,53 @@ net.Receive("SeamlessIntro_StartExit", function()
     end
 end)
 
+-- Плавный облет и пикирование после выбора персонажа в CharacterSystem (ft-2-0-test)
+net.Receive("SeamlessIntro_StartSwoop", function()
+    local cfg = GetCfg()
+    local maxBlur = tonumber(cfg.Blur and cfg.Blur.MaxStrength) or 7.5
+    local vigMax = tonumber(cfg.Visuals and cfg.Visuals.VignetteAlpha) or 185
+
+    state.isCharSwoop = true
+    state.phase = STATE_EXITING
+    state.clientInitialized = true
+    state.serverReady = true
+    state.exitToMenu = false
+
+    state.startTime = RealTime()
+    state.exitStartTime = RealTime()
+    state.exitStartBlur = maxBlur
+    state.exitStartVeil = 45
+    state.exitStartVig = vigMax
+    state.exitStartFill = 0
+
+    state.blurStrength = maxBlur
+    state.veilAlpha = 45
+    state.vignetteAlpha = vigMax
+    state.logoAlpha = 0
+    state.camBlend = 0
+
+    RegisterHooks()
+end)
+
 -- Превью заставки для администраторов: `seamless_intro_preview`
 net.Receive("SeamlessIntro_AdminPreview", function()
     local cfg = GetCfg()
     local timings = cfg.Timings or {}
 
+    state.isCharSwoop = false
     state.phase = STATE_HOLDING
     state.clientInitialized = true
     state.serverReady = false
     state.exitToMenu = false
     state.startTime = RealTime()
     state.initTime = RealTime()
+    state.revealStartTime = nil
+    state.stableFrameCount = 0
     state.exitStartTime = nil
     state.exitStartVeil = nil
     state.exitStartBlur = nil
     state.exitStartFill = nil
+    state.exitStartVig = nil
 
     state.blurStrength = tonumber(cfg.Blur and cfg.Blur.MaxStrength) or 7.5
     state.logoAlpha = 255
@@ -564,11 +648,12 @@ net.Receive("SeamlessIntro_AdminPreview", function()
     state.logoFill = 1
     state.veilAlpha = 255
     state.vignetteAlpha = 0
+    state.captionAlpha = 0
     state.camBlend = 0
 
     RegisterHooks()
 
-    local holdTime = (tonumber(timings.MinHoldDuration) or 1.4) + 2.0
+    local holdTime = (tonumber(timings.MinHoldDuration) or 1.4) + 1.8
     timer.Simple(holdTime, function()
         state.serverReady = true
     end)

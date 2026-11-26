@@ -193,6 +193,10 @@
         const downloaded = Math.max(0, state.totalFiles - state.neededFiles);
         const pct = (downloaded / state.totalFiles) * 100;
         setProgress(pct, downloaded, state.totalFiles);
+
+        if (state.neededFiles <= 0) {
+            triggerFinishAnimation();
+        }
     }
 
     function triggerFinishAnimation() {
@@ -201,9 +205,6 @@
 
         setProgress(100, state.totalFiles || 1, state.totalFiles || 1);
         document.body.classList.add('is-finishing');
-        if (dom.handoffCaption) {
-            dom.handoffCaption.textContent = 'ПЕРЕХОД В ИГРУ';
-        }
     }
 
     function checkFinishStatus(rawStatus) {

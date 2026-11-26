@@ -1,11 +1,13 @@
 --[[
     Seamless Intro — Серверная часть
     Синхронизирует готовность клиента (InitPostEntity) и готовность персонажа
-    (MilitaryRP CharacterSystem / DarkRP / Helix / Sandbox) перед запуском плавного выхода.
+    (MilitaryRP CharacterSystem / DarkRP / Helix / Sandbox), а также плавный перелёт
+    при выборе персонажа в CharacterSystem.
 ]]
 
 util.AddNetworkString("SeamlessIntro_ClientReady")
 util.AddNetworkString("SeamlessIntro_StartExit")
+util.AddNetworkString("SeamlessIntro_StartSwoop")
 util.AddNetworkString("SeamlessIntro_ClientFinished")
 util.AddNetworkString("SeamlessIntro_AdminPreview")
 
@@ -19,15 +21,15 @@ local function TryDispatchExit(ply)
 
     ply.SeamlessIntroExitSent = true
 
-    net.Start("SeamlessIntro_StartExit")
-        net.WriteBool(ply.SeamlessIntroToMenu == true)
-    net.Send(ply)
-
-    -- При выходе в меню выбора персонажа сразу возвращаем управление мышью
     if ply.SeamlessIntroToMenu then
+        ply.SeamlessIntroAwaitingCharSelect = true
         ply.SeamlessIntroActive = false
         ply:SetNWBool("SeamlessIntro_Active", false)
     end
+
+    net.Start("SeamlessIntro_StartExit")
+        net.WriteBool(ply.SeamlessIntroToMenu == true)
+    net.Send(ply)
 end
 
 local function MarkServerReady(ply, toMenu)
@@ -48,6 +50,7 @@ hook.Add("PlayerInitialSpawn", "SeamlessIntro_InitPlayer", function(ply)
     ply.SeamlessIntroServerReady = false
     ply.SeamlessIntroExitSent = false
     ply.SeamlessIntroToMenu = false
+    ply.SeamlessIntroAwaitingCharSelect = false
     ply:SetNWBool("SeamlessIntro_Active", true)
 
     -- Для MilitaryRP (CharacterSystem) и Helix даём 1.25с на отправку меню выбора персонажа
@@ -57,7 +60,6 @@ hook.Add("PlayerInitialSpawn", "SeamlessIntro_InitPlayer", function(ply)
             if ply.IsChoosingChar then
                 MarkServerReady(ply, true)
             elseif ply:Alive() then
-                -- Например, игрок в тюрьме (ftjail) и меню не открывается
                 MarkServerReady(ply, false)
             end
         end)
@@ -69,7 +71,6 @@ hook.Add("PlayerInitialSpawn", "SeamlessIntro_InitPlayer", function(ply)
         end)
     end
 
-    -- Аварийный таймер защиты от вечного экрана загрузки
     local timeout = tonumber(cfg.ServerReadyTimeout) or 25
     timer.Create("SeamlessIntro_Timeout_" .. ply:SteamID64(), timeout, 1, function()
         if not IsValid(ply) or ply.SeamlessIntroExitSent then return end
@@ -80,10 +81,27 @@ end)
 
 hook.Add("PlayerSpawn", "SeamlessIntro_PlayerSpawn", function(ply)
     if not IsValid(ply) or ply:IsBot() then return end
-    if ply.SeamlessIntroServerReady or ply.SeamlessIntroExitSent then return end
 
     local cfg = GetCfg()
     local gm = SeamlessIntro.GetDetectedGamemode()
+
+    -- Плавный облет и пикирование сразу после выбора/создания персонажа в CharacterSystem
+    if gm == "militaryrp" and ply.SeamlessIntroAwaitingCharSelect and cfg.SeamlessCharSpawnSwoop then
+        timer.Simple(0.12, function()
+            if not IsValid(ply) or ply.IsChoosingChar then return end
+            ply.SeamlessIntroAwaitingCharSelect = false
+            ply.SeamlessIntroActive = true
+            ply:SetNWBool("SeamlessIntro_Active", true)
+            -- Убираем резкую чёрную вспышку ScreenFade из sv_core.lua
+            ply:ScreenFade(SCREENFADE.PURGE, color_black, 0, 0)
+
+            net.Start("SeamlessIntro_StartSwoop")
+            net.Send(ply)
+        end)
+        return
+    end
+
+    if ply.SeamlessIntroServerReady or ply.SeamlessIntroExitSent then return end
 
     timer.Simple(0.35, function()
         if not IsValid(ply) or ply.SeamlessIntroServerReady then return end
@@ -102,12 +120,10 @@ hook.Add("PlayerSpawn", "SeamlessIntro_PlayerSpawn", function(ply)
             return
         end
 
-        -- DarkRP / Sandbox
         MarkServerReady(ply, false)
     end)
 end)
 
--- Поддержка MilitaryRP (ft-2-0-test): событие завершения загрузки данных игрока
 hook.Add("PlayerIsLoaded", "SeamlessIntro_MilitaryRPLoaded", function(ply)
     if not IsValid(ply) or ply:IsBot() then return end
     if ply.SeamlessIntroServerReady or ply.SeamlessIntroExitSent then return end
@@ -129,7 +145,6 @@ hook.Add("PlayerIsLoaded", "SeamlessIntro_MilitaryRPLoaded", function(ply)
     end)
 end)
 
--- Поддержка Helix при загрузке персонажа
 hook.Add("PlayerLoadedChar", "SeamlessIntro_HelixCharLoaded", function(ply)
     if not IsValid(ply) or ply:IsBot() then return end
     local cfg = GetCfg()
@@ -163,7 +178,6 @@ net.Receive("SeamlessIntro_ClientFinished", function(_, ply)
     end
 end)
 
--- Защита игрока от урона и случайного движения во время заставки
 hook.Add("EntityTakeDamage", "SeamlessIntro_SpawnProtect", function(ent)
     if not IsValid(ent) or not ent:IsPlayer() then return end
     local cfg = GetCfg()
@@ -181,9 +195,6 @@ hook.Add("StartCommand", "SeamlessIntro_FreezeInput", function(ply, cmd)
     end
 end)
 
--- =============================================================================
--- КОНСОЛЬНЫЕ КОМАНДЫ ДЛЯ НАСТРОЙКИ И ПРЕВЬЮ
--- =============================================================================
 local function IsAllowedAdmin(ply)
     if not IsValid(ply) then return true end
     return ply:IsAdmin() or ply:IsSuperAdmin() or ply:GetUserGroup() == "founder"
