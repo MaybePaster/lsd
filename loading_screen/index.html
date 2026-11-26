@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seamless Loading Screen</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Адаптивная сетка фона (видео / слайдшоу) -->
+    <div id="bg-stage" class="bg-stage" aria-hidden="true">
+        <div id="bg-grid" class="bg-grid"></div>
+        <div class="bg-tint"></div>
+        <div class="bg-vignette"></div>
+        <div class="bg-grain"></div>
+    </div>
+
+    <!-- Вуаль бесшовного перехода к клиентскому Lua -->
+    <div id="handoff-veil" class="handoff-veil" aria-hidden="true"></div>
+
+    <!-- Центральный логотип в квадратной рамке -->
+    <main class="center-stage">
+        <div id="logo-square" class="logo-square">
+            <div class="logo-fill"></div>
+            <div class="logo-border-glow"></div>
+
+            <!--
+                ПЛЕЙСХОЛДЕР ЛОГОТИПА:
+                Замените SVG или блок .logo-mark на <img src="logo.png" alt="Logo">
+                при использовании собственного логотипа.
+            -->
+            <div id="logo-mark" class="logo-mark">
+                <svg class="logo-svg" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M14 48V16H21.5L42.5 39V16H50V48H42.5L21.5 25V48H14Z" fill="currentColor"/>
+                    <rect x="46" y="16" width="4" height="4" fill="currentColor" opacity="0.65"/>
+                </svg>
+                <span id="logo-subtext" class="logo-subtext">NX // RP</span>
+            </div>
+        </div>
+
+        <div id="handoff-caption" class="handoff-caption">ЗАГРУЗКА РЕСУРСОВ</div>
+    </main>
+
+    <!-- Нижняя информационная панель -->
+    <footer id="bottom-bar" class="bottom-bar">
+        <div class="hud-row">
+            <div class="server-meta">
+                <span id="gamemode-badge" class="gamemode-badge">MILITARY RP</span>
+                <div class="server-titles">
+                    <h1 id="server-name" class="server-name">ПОДКЛЮЧЕНИЕ К СЕРВЕРУ</h1>
+                    <div class="server-sub">
+                        <span id="map-name">КАРТА: ОПРЕДЕЛЕНИЕ...</span>
+                        <span class="dot">•</span>
+                        <span id="max-players">СЛОТЫ: —</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="status-meta">
+                <span id="status-text" class="status-text">Инициализация соединения...</span>
+                <div class="progress-stats">
+                    <span id="files-count" class="files-count">0 / 0</span>
+                    <span id="progress-percent" class="progress-percent">0%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Прогресс-бар -->
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <div id="progress-fill" class="progress-fill"></div>
+        </div>
+
+        <!-- Бегущая новостная строка -->
+        <div class="ticker-wrap" aria-label="Новости сервера">
+            <div class="ticker-label">LIVE</div>
+            <div class="ticker-viewport">
+                <div id="ticker-track" class="ticker-track"></div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="config.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>
+

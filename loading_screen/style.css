@@ -1,0 +1,497 @@
+:root {
+    --accent: #e63946;
+    --accent-glow: rgba(230, 57, 70, 0.55);
+    --bg: #0b0c10;
+    --bg-panel: rgba(11, 12, 16, 0.78);
+    --border-subtle: rgba(255, 255, 255, 0.12);
+    --text-main: #f5f7fa;
+    --text-dim: rgba(245, 247, 250, 0.58);
+    /* 148px на 1080p = 13.7037vh; синхронизировано с Lua: 148 * (ScrH() / 1080) */
+    --logo-size: 13.7037vh;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    user-select: none;
+}
+
+html,
+body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg);
+    color: var(--text-main);
+    font-family: 'Segoe UI', 'Inter', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    cursor: none;
+}
+
+/* =========================================================
+   ФОНОВАЯ СЕТКА (ВИДЕО / СЛАЙДШОУ)
+   ========================================================= */
+.bg-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    background-color: var(--bg);
+}
+
+.bg-grid {
+    position: absolute;
+    inset: -1%;
+    display: grid;
+    grid-template-columns: repeat(var(--grid-cols, 3), 1fr);
+    grid-template-rows: repeat(var(--grid-rows, 2), 1fr);
+    gap: 4px;
+    filter: saturate(0.75) contrast(1.06);
+    transform: scale(1.02);
+    transition: transform 1.6s cubic-bezier(0.22, 1, 0.36, 1), filter 1.2s ease;
+}
+
+body.is-finishing .bg-grid {
+    transform: scale(1.06);
+    filter: saturate(0.2) brightness(0.45);
+}
+
+.bg-tile {
+    position: relative;
+    overflow: hidden;
+    background: #101218;
+}
+
+.bg-tile-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transform: scale(1.08);
+    transition: opacity 1.4s ease-in-out, transform 8s ease-out;
+}
+
+.bg-tile-layer.is-active {
+    opacity: 1;
+    transform: scale(1);
+}
+
+/* Процедурный fallback-слой, если пользовательские медиа не заданы */
+.bg-tile-procedural {
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at var(--px, 30%) var(--py, 40%), rgba(230, 57, 70, 0.14), transparent 55%),
+        linear-gradient(135deg, #12141c 0%, #0b0c10 60%, #161924 100%);
+    animation: tileDrift 14s ease-in-out infinite alternate;
+}
+
+.bg-tile-procedural::after {
+    content: attr(data-code);
+    position: absolute;
+    bottom: 12px;
+    right: 14px;
+    font-size: 11px;
+    letter-spacing: 0.24em;
+    color: rgba(255, 255, 255, 0.12);
+    font-weight: 600;
+}
+
+@keyframes tileDrift {
+    0% {
+        transform: scale(1) translate3d(0, 0, 0);
+    }
+    100% {
+        transform: scale(1.08) translate3d(-1.5%, -1.5%, 0);
+    }
+}
+
+.bg-tint {
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 12, 16, 0.56);
+    pointer-events: none;
+}
+
+.bg-vignette {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+        circle at 50% 48%,
+        rgba(11, 12, 16, 0.15) 0%,
+        rgba(11, 12, 16, 0.65) 65%,
+        rgba(11, 12, 16, 0.94) 100%
+    );
+    pointer-events: none;
+}
+
+.bg-grain {
+    position: absolute;
+    inset: 0;
+    opacity: 0.045;
+    background-image: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.5) 0px,
+        rgba(255, 255, 255, 0.5) 1px,
+        transparent 1px,
+        transparent 3px
+    );
+    pointer-events: none;
+}
+
+/* Вуаль плавного затемнения перед перехватом первого кадра в Lua */
+.handoff-veil {
+    position: fixed;
+    inset: 0;
+    z-index: 15;
+    background-color: var(--bg);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.95s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.is-finishing .handoff-veil {
+    opacity: 1;
+}
+
+/* =========================================================
+   ЦЕНТРАЛЬНЫЙ КВАДРАТНЫЙ ЛОГОТИП
+   ========================================================= */
+.center-stage {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.logo-square {
+    position: relative;
+    width: var(--logo-size);
+    height: var(--logo-size);
+    min-width: 96px;
+    min-height: 96px;
+    border: 2px solid rgba(255, 255, 255, 0.28);
+    background: rgba(11, 12, 16, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    transition: border-color 0.65s ease, box-shadow 0.8s ease;
+}
+
+.logo-fill {
+    position: absolute;
+    inset: 0;
+    background: var(--accent);
+    transform-origin: bottom center;
+    transform: scaleY(0);
+    transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 1;
+}
+
+.logo-border-glow {
+    position: absolute;
+    inset: -2px;
+    border: 2px solid var(--accent);
+    opacity: 0;
+    transition: opacity 0.65s ease;
+    z-index: 3;
+    pointer-events: none;
+}
+
+.logo-mark {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--text-main);
+    transition: color 0.5s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.logo-svg {
+    width: 48%;
+    min-width: 54px;
+    height: auto;
+    display: block;
+}
+
+.logo-subtext {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.28em;
+    color: var(--text-dim);
+    transition: color 0.5s ease;
+}
+
+/* Состояние завершения: заливка квадрата акцентным цветом */
+body.is-finishing .logo-square {
+    border-color: var(--accent);
+    box-shadow: 0 0 48px var(--accent-glow), 0 0 18px var(--accent-glow);
+}
+
+body.is-finishing .logo-fill {
+    transform: scaleY(1);
+}
+
+body.is-finishing .logo-border-glow {
+    opacity: 1;
+}
+
+body.is-finishing .logo-mark {
+    color: #ffffff;
+    transform: scale(1.04);
+}
+
+body.is-finishing .logo-subtext {
+    color: rgba(255, 255, 255, 0.88);
+}
+
+.handoff-caption {
+    position: absolute;
+    top: calc(50% + var(--logo-size) * 0.5 + 22px);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.32em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    transition: opacity 0.55s ease, color 0.55s ease;
+}
+
+body.is-finishing .handoff-caption {
+    color: var(--text-main);
+    opacity: 0;
+}
+
+/* =========================================================
+   НИЖНЯЯ ПАНЕЛЬ (СТАТУС, ПРОГРЕСС, КАРТА, ТИКЕР)
+   ========================================================= */
+.bottom-bar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    background: linear-gradient(to top, rgba(11, 12, 16, 0.96) 0%, rgba(11, 12, 16, 0.78) 70%, transparent 100%);
+    padding: 36px 40px 0 40px;
+    transition: opacity 0.65s ease, transform 0.65s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+body.is-finishing .bottom-bar {
+    opacity: 0;
+    transform: translateY(14px);
+}
+
+.hud-row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 14px;
+}
+
+.server-meta {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+}
+
+.gamemode-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 11px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #ffffff;
+    background: var(--accent);
+    flex-shrink: 0;
+}
+
+.server-titles {
+    min-width: 0;
+}
+
+.server-name {
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.server-sub {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 4px;
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+}
+
+.server-sub .dot {
+    color: var(--accent);
+}
+
+.status-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    text-align: right;
+    flex-shrink: 0;
+}
+
+.status-text {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-main);
+}
+
+.progress-stats {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.files-count {
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+}
+
+.progress-percent {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Прогресс-бар */
+.progress-track {
+    width: 100%;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+    position: relative;
+}
+
+.progress-fill {
+    width: 0%;
+    height: 100%;
+    background: var(--accent);
+    box-shadow: 0 0 14px var(--accent-glow);
+    transition: width 0.25s ease-out;
+}
+
+/* Бегущая новостная строка */
+.ticker-wrap {
+    margin: 14px -40px 0 -40px;
+    height: 34px;
+    background: rgba(11, 12, 16, 0.92);
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+}
+
+.ticker-label {
+    height: 100%;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    background: rgba(255, 255, 255, 0.04);
+    border-right: 1px solid var(--border-subtle);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+.ticker-viewport {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.ticker-track {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    will-change: transform;
+    animation: tickerScroll var(--ticker-duration, 36s) linear infinite;
+}
+
+.ticker-item {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    padding-right: 32px;
+}
+
+.ticker-item::after {
+    content: '//';
+    margin-left: 32px;
+    color: var(--accent);
+    font-weight: 700;
+}
+
+@keyframes tickerScroll {
+    0% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(-50%);
+    }
+}
+
+/* Адаптация под узкие экраны */
+@media (max-width: 820px) {
+    .bottom-bar {
+        padding: 24px 20px 0 20px;
+    }
+
+    .ticker-wrap {
+        margin: 12px -20px 0 -20px;
+    }
+
+    .hud-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .status-meta {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .bg-grid {
+        grid-template-columns: repeat(2, 1fr);
+        grid-template-rows: repeat(3, 1fr);
+    }
+}
+
