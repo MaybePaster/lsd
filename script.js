@@ -1,263 +1,184 @@
 /**
- * Military Loading Screen Script
- * Features: GMod Integration & Bass Visualization
+ * Front Team · Экран подключения
+ * Интеграция с Garry's Mod Loading URL API + плавная анимация этапов
  */
 
-let totalFiles = 0;
-let neededFiles = 0;
+(function () {
+    const STAGES = [
+        { id: 1, num: '01', title: 'Связь с сервером' },
+        { id: 2, num: '02', title: 'Проверка ресурсов' },
+        { id: 3, num: '03', title: 'Загрузка ресурсов' },
+        { id: 4, num: '04', title: 'Вход в игру' }
+    ];
 
-// Плейлист (добавьте сюда названия своих файлов)
-const playlist = [
-    'music/Billie Jean.mp3',
-    'music/CMH x LIDA - СТИКЕР.mp3',
-    'music/Dschinghis Khan - Moskau (Russian, English, German & Spanish Lyrics).mp3',
-    'music/Eiffel 65 - Blue (Da Ba Dee) [Gabry Ponte Ice Pop Mix] (Original Video with subtitles).mp3',
-    'music/Erica I dont know nightcore.mp3',
-    'music/GYM HARDSTYLE - Katy Perry ＂California Girls＂ Hardstyle Remix (4K).mp3',
-    'music/Give it to me - Timbaland(Zoolander Phonk Version - Tailun).mp3',
-    'music/I FOUND IT (PoPiPo JUMPSTYLE).mp3',
-    'music/Just Dance (Hardstyle Remix) (SPED UP).mp3',
-    'music/Kanye West & Lil Pump - I Love It feat. Adele Givens [Official Music Video].mp3',
-    'music/LIL MORTY - CHOPPA ON ME (Official Video).mp3',
-    'music/Lil Uzi Vert - Just Wanna Rock [Official Music Video].mp3',
-    'music/Loco Loco  - It Burns! Burns! Burns!.mp3',
-    'music/Los Del Rio - Macarena (Lyrics).mp3',
-    'music/MAGAZ21 - ЕСЛИ В СЕРДЦЕ ЖИВЕТ ХАРДКОР.mp3',
-    'music/Nirvana - Lithium (Official Music Video).mp3',
-    'music/Nirvana - Smells Like Teen Spirit (Official Music Video).mp3',
-    'music/O-Zone - Dragostea Din Tei [Official Video].mp3',
-    'music/OXXXYMIRON — МОХ.mp3',
-    'music/Rammstein - Links 2 3 4 (Official 4K Video).mp3',
-    'music/ThxSoMch - Hate. (Official Music Video).mp3',
-    'music/VILLIAN - Случайно Наступил На Шприц (official music video).mp3',
-    'music/XXXTENTACION - BAD! (Official Music Video).mp3',
-    'music/Горгород.fm.mp3',
-    'music/Макс Корж - Горы по колено (Official video).mp3',
-    'music/Песняры - Косил Ясь конюшину (1971).mp3',
-    'music/Пророк Санбой и Хиккан  Animal ДжаZ - Три полоски AI Cover.mp3',
-    'music/СЕРЕГА ПИРАТ - НЕГРЫ ИЗВИНИТЕ (СЛИВ ТРЕКА).mp3',
-    'music/Слава КПСС  - Каифоград (Summer Music Video 2024).mp3',
-    'music/Хаски - Живая вода.mp3',
-    'music/Хаски - Я боюсь.mp3',
-    'music/элджей - рваные джинсы bass boosted earrape remix.mp3'
-];
+    const stageItems = Array.from(document.querySelectorAll('.stage-item'));
+    const segments = Array.from(document.querySelectorAll('.segment'));
+    const activeSegmentFill = document.getElementById('active-segment-fill');
+    const currentStageTitle = document.getElementById('current-stage-title');
+    const stageCounter = document.getElementById('stage-counter');
+    const loadingStatusNote = document.getElementById('loading-status-note');
+    const progressBar = document.getElementById('progress-bar');
+    const connectionPillText = document.getElementById('connection-pill-text');
+    const mapBadgeText = document.getElementById('map-badge-text');
+    const footerMeta = document.getElementById('footer-meta');
 
-let currentTrackIndex = Math.floor(Math.random() * playlist.length);
-let isInitialized = false;
+    let currentStage = 3; // По умолчанию как в макете (или обновляется коллбэками GMod)
+    let stageProgress = 55; // Процент внутри активного сегмента (0..100)
+    let totalFiles = 0;
+    let neededFiles = 0;
+    let hasGmodEvents = false;
 
-const mapNames = {
-    "awm_nikaleninsk": "ПОКРОВСКА",
-    "ft_belostock_v1": "СНЕЖКА",
-    "ft_ww3": "ТРЕТЬЕЙ МИРОВОЙ ВОЙНЫ",
-    "gm_blesmont": "БЛЕСМОНТА",
-    "gm_puzilovo": "ПУЗИЛОВО",
-    "rp_cherno_v3": "ЧЕРНО",
-    "rp_ft_izum": "ИЗЮМА",
-    "rp_ft_izum_4": "ИЗЮМА",
-    "rp_ft_kharkiv_autumn": "ХАРЬКОВЩИНЫ",
-    "rp_ft_kharkiv_v1": "ХАРЬКОВЩИНЫ",
-    "rp_ft_kherson_v4": "ХЕРСОНА",
-    "rp_ft_snow_pripyat": "ПРИПЯТИ",
-    "rp_ft_ukwar_d": "УКРАИНЫ",
-    "rp_ft_ww3": "ТРЕТЬЕЙ МИРОВОЙ",
-    "rp_siberia_v1": "СИБИРИ",
-    "rp_valkyrie_forest_v1": "ЛЕСАХ ВАЛЬКИРИИ",
-    "rp_ww1_siegfriedtrenches_b02": "ОКОПАХ",
-    "cl_map": "НЕИЗВЕСТНОЙ ТЕРРИТОРИИ",
-    "rp_nikaleninsk_ft1": "ПОКРОВСКА",
-};
-
-const mapBackgrounds = {
-    "awm_nikaleninsk": "maps/awm_nikaleninsk.png",
-    "cl_map": "maps/cl_map.png",
-    "ft_belostock_v1": "maps/ft_belostock_v1.png",
-    "ft_ww3": "maps/ft_ww3.png",
-    "gm_blesmont": "maps/gm_blesmont.png",
-    "gm_puzilovo": "maps/gm_puzilovo.png",
-    "rp_cherno_v3": "maps/rp_cherno_v3.png",
-    "rp_ft_izum": "maps/rp_ft_izum.png",
-    "rp_ft_izum_4": "maps/rp_ft_izum_4.png",
-    "rp_ft_kharkiv_autumn": "maps/rp_ft_kharkiv_autumn.png",
-    "rp_ft_kharkiv_v1": "maps/rp_ft_kharkiv_v1.png",
-    "rp_ft_kherson_v4": "maps/rp_ft_kherson_v4.png",
-    "rp_ft_snow_pripyat": "maps/rp_ft_snow_pripyat.png",
-    "rp_ft_ukwar_d": "maps/rp_ft_ukwar_d.png",
-    "rp_ft_ww3": "maps/rp_ft_ww3.png",
-    "rp_siberia_v1": "maps/rp_siberia_v1.png",
-    "rp_valkyrie_forest_v1": "maps/rp_valkyrie_forest_v1.png",
-    "rp_ww1_siegfriedtrenches_b02": "maps/rp_ww1_siegfriedtrenches_b02.png"
-};
-
-const audio = document.getElementById('loading-music');
-audio.volume = 0.02;
-const logoContainer = document.getElementById('logo-container');
-const progressBar = document.getElementById('progress-bar');
-const statusText = document.getElementById('status');
-const percentText = document.getElementById('percent');
-const serverNameText = document.getElementById('servername');
-const mapNameText = document.getElementById('mapname');
-const nowPlayingText = document.createElement('div');
-nowPlayingText.id = 'now-playing';
-nowPlayingText.className = 'now-playing-info';
-document.querySelector('.server-info').appendChild(nowPlayingText);
-
-let audioCtx;
-let analyser;
-let dataArray;
-let source;
-
-function initAudio() {
-    if (isInitialized) return;
-    isInitialized = true;
-
-    try {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        analyser = audioCtx.createAnalyser();
-        source = audioCtx.createMediaElementSource(audio);
-
-        source.connect(analyser);
-        analyser.connect(audioCtx.destination);
-
-        analyser.fftSize = 256;
-        const bufferLength = analyser.frequencyBinCount;
-        dataArray = new Uint8Array(bufferLength);
-
-        // Настройка плейлиста
-        setupPlaylist();
-
-        // Запуск визуализации
-        renderFrame();
-    } catch (e) {
-        console.error("Audio API error:", e);
-        // Fallback for playlist if WebAudio fails
-        setupPlaylist();
-    }
-}
-
-function updateNowPlaying() {
-    const trackPath = playlist[currentTrackIndex];
-    const trackName = trackPath.split('/').pop().replace('.mp3', '');
-    nowPlayingText.innerText = `СЕЙЧАС ТЫ СЛУШАЕШЬ: ${trackName}`;
-    nowPlayingText.style.opacity = '1';
-
-    // Hide after 5 seconds
-    setTimeout(() => {
-        nowPlayingText.style.opacity = '0.5';
-    }, 5000);
-}
-
-function setupPlaylist() {
-    // Устанавливаем первый трек
-    audio.src = playlist[currentTrackIndex];
-    updateNowPlaying();
-
-    // Когда трек заканчивается, играем следующий
-    audio.onended = () => {
-        currentTrackIndex = (currentTrackIndex + 1) % playlist.length;
-        audio.src = playlist[currentTrackIndex];
-        updateNowPlaying();
-        audio.play();
-    };
-
-    // Пытаемся запустить музыку
-    const startPlay = () => {
-        if (audioCtx && audioCtx.state === 'suspended') {
-            audioCtx.resume();
+    function setStage(stageIndex, progressPct) {
+        currentStage = Math.max(1, Math.min(4, stageIndex));
+        if (typeof progressPct === 'number') {
+            stageProgress = Math.max(0, Math.min(100, progressPct));
         }
-        audio.play().catch(e => console.log("Playback failed:", e));
+
+        const stageInfo = STAGES[currentStage - 1];
+        currentStageTitle.textContent = stageInfo.title;
+        stageCounter.textContent = `ЭТАП 0${currentStage} / 04`;
+
+        stageItems.forEach((item) => {
+            const idx = Number(item.dataset.stage);
+            const numEl = item.querySelector('.stage-num');
+            item.classList.remove('is-done', 'is-active', 'is-pending');
+
+            if (idx < currentStage) {
+                item.classList.add('is-done');
+                numEl.textContent = '✓';
+            } else if (idx === currentStage) {
+                item.classList.add('is-active');
+                numEl.textContent = STAGES[idx - 1].num;
+            } else {
+                item.classList.add('is-pending');
+                numEl.textContent = STAGES[idx - 1].num;
+            }
+        });
+
+        segments.forEach((seg) => {
+            const idx = Number(seg.dataset.seg);
+            const fill = seg.querySelector('.segment-fill');
+            seg.classList.remove('is-done', 'is-active', 'is-pending');
+
+            if (idx < currentStage) {
+                seg.classList.add('is-done');
+                fill.style.width = '100%';
+            } else if (idx === currentStage) {
+                seg.classList.add('is-active');
+                fill.style.width = `${stageProgress}%`;
+            } else {
+                seg.classList.add('is-pending');
+                fill.style.width = '0%';
+            }
+        });
+
+        const totalPct = Math.round(((currentStage - 1) * 25) + (stageProgress * 0.25));
+        if (progressBar) {
+            progressBar.setAttribute('aria-valuenow', String(totalPct));
+        }
+    }
+
+    function mapStatusToStage(status) {
+        if (!status) return;
+        const s = status.toLowerCase();
+
+        if (
+            s.includes('sending client info') ||
+            s.includes('starting lua') ||
+            s.includes('client info') ||
+            s.includes('spawning')
+        ) {
+            setStage(4, 75);
+            connectionPillText.textContent = 'ВХОД В ИГРУ';
+            loadingStatusNote.textContent = 'Запуск клиента и вход на сервер…';
+            return;
+        }
+
+        if (
+            s.includes('downloading') ||
+            s.includes('workshop') ||
+            s.includes('extracting') ||
+            s.includes('mounting')
+        ) {
+            setStage(3, stageProgress);
+            connectionPillText.textContent = 'ЗАГРУЗКА';
+            loadingStatusNote.textContent = 'Не закрывайте игру до завершения подключения.';
+            return;
+        }
+
+        if (
+            s.includes('retrieving') ||
+            s.includes('getting') ||
+            s.includes('checking') ||
+            s.includes('server info')
+        ) {
+            setStage(2, 65);
+            connectionPillText.textContent = 'ПРОВЕРКА';
+            loadingStatusNote.textContent = 'Проверка списка ресурсов и аддонов сервера…';
+            return;
+        }
+
+        if (s.includes('connecting') || s.includes('connect')) {
+            setStage(1, 70);
+            connectionPillText.textContent = 'ПОДКЛЮЧЕНИЕ';
+        }
+    }
+
+    // GMod Loading URL API callbacks
+    window.GameDetails = function (servername, serverurl, mapname, maxplayers, steamid, gamemode) {
+        hasGmodEvents = true;
+        if (mapname) {
+            const cleanMap = String(mapname).toUpperCase();
+            mapBadgeText.textContent = `FRONT TEAM  /  ${cleanMap}`;
+            footerMeta.textContent = `ИГРОВОЙ СЕРВЕР  /  ${cleanMap}`;
+        }
+        setStage(2, 50);
     };
 
-    audio.play().catch(e => {
-        console.log("Autoplay blocked, waiting for interaction");
-        window.addEventListener('mousedown', startPlay, { once: true });
-        window.addEventListener('keydown', startPlay, { once: true });
-    });
-}
+    window.SetFilesTotal = function (total) {
+        hasGmodEvents = true;
+        totalFiles = Number(total) || 0;
+        if (totalFiles > 0) {
+            setStage(3, 10);
+        }
+    };
 
-function renderFrame() {
-    requestAnimationFrame(renderFrame);
+    window.SetFilesNeeded = function (needed) {
+        hasGmodEvents = true;
+        neededFiles = Number(needed) || 0;
+        if (totalFiles > 0) {
+            const downloaded = Math.max(0, totalFiles - neededFiles);
+            const pct = Math.min(100, Math.max(8, Math.round((downloaded / totalFiles) * 100)));
+            setStage(3, pct);
+            if (neededFiles === 0) {
+                setStage(4, 50);
+            }
+        }
+    };
 
-    if (!analyser) return;
+    window.DownloadingFile = function (fileName) {
+        hasGmodEvents = true;
+        if (fileName) {
+            const shortName = String(fileName).split(/[\\/]/).pop();
+            loadingStatusNote.textContent = `Загрузка: ${shortName}`;
+        }
+        if (currentStage < 3) {
+            setStage(3, 25);
+        }
+    };
 
-    analyser.getByteFrequencyData(dataArray);
+    window.SetStatusChanged = function (status) {
+        hasGmodEvents = true;
+        mapStatusToStage(status);
+    };
 
-    // Вычисляем уровень баса (первые несколько частотных корзин)
-    let bass = 0;
-    for (let i = 0; i < 10; i++) {
-        bass += dataArray[i];
-    }
-    bass = bass / 10; // Среднее значение баса (0-255)
+    // Начальное состояние (как в Figma: Этап 03 / 04) + плавная фоновая анимация прогресса до прихода реальных событий GMod
+    setStage(3, 55);
 
-    // Масштабирование логотипа на основе баса
-    const scale = 1 + (bass / 255) * 0.2; // Увеличиваем до 1.2x
-    logoContainer.style.transform = `scale(${scale})`;
-
-    // Дополнительное свечение при сильном басе
-    const glow = (bass / 255) * 40;
-    document.getElementById('logo').style.filter = `drop-shadow(0 0 ${10 + glow}px rgba(0, 255, 204, ${0.3 + (bass / 255)}))`;
-
-    // Если бас очень сильный, добавляем тряску (глич)
-    if (bass > 210) {
-        logoContainer.classList.add('bass-glitch');
-    } else {
-        logoContainer.classList.remove('bass-glitch');
-    }
-}
-
-// GMod Functions
-window.GameDetails = function (servername, serverurl, mapname, maxplayers, steamid, gamemode) {
-    serverNameText.innerText = servername || "ВОЙНА НА УКРАИНЕ";
-
-    // Получаем красивое название из словаря или используем оригинал
-    const cleanMapName = mapname ? mapname.toLowerCase() : "unknown";
-    const displayName = mapNames[cleanMapName] || cleanMapName.toUpperCase();
-
-    mapNameText.innerText = `ВЫСАЖИВАЕМСЯ НА ТЕРРИТОРИИ ${displayName}`;
-
-    const mapBg = document.getElementById('map-bg');
-    if (mapBackgrounds[cleanMapName]) {
-        mapBg.style.backgroundImage = `url('${mapBackgrounds[cleanMapName]}')`;
-    } else {
-        const bgKeys = Object.keys(mapBackgrounds);
-        const randomMap = bgKeys[Math.floor(Math.random() * bgKeys.length)];
-        mapBg.style.backgroundImage = `url('${mapBackgrounds[randomMap]}')`;
-    }
-};
-
-window.SetFilesTotal = function (total) {
-    totalFiles = total;
-};
-
-window.SetFilesNeeded = function (needed) {
-    neededFiles = needed;
-    updateProgress();
-};
-
-window.SetStatusChanged = function (status) {
-    statusText.innerText = status;
-
-    // Если статус содержит информацию о начале загрузки, пробуем стартануть звук
-    if (status && !audioCtx) {
-        initAudio();
-    }
-};
-
-function updateProgress() {
-    if (totalFiles <= 0) return;
-
-    const progress = Math.min(100, Math.max(0, Math.floor(((totalFiles - neededFiles) / totalFiles) * 100)));
-    progressBar.style.width = progress + '%';
-    percentText.innerText = progress + '%';
-}
-
-// Инициализация при загрузке страницы
-window.onload = () => {
-    // В некоторых версиях GMod функции могут вызываться до onload
-    // Пробуем инициализировать аудио
-    initAudio();
-};
-
-// Тестовые вызовы для отладки в браузере (можно удалить)
-// GameDetails("ALPHA STRIKE RP", "", "rp_ncr_shady_sands", 64, "", "");
-// SetFilesTotal(100);
-// SetFilesNeeded(50);
+    setInterval(() => {
+        if (!hasGmodEvents && currentStage === 3) {
+            const next = stageProgress >= 92 ? 42 : stageProgress + 0.6;
+            setStage(3, next);
+        }
+    }, 180);
+})();

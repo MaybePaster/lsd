@@ -3,49 +3,210 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Military RP Loading</title>
+    <title>Front Team · Экран подключения</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@300;400;700&display=swap" rel="stylesheet">
 </head>
 <body>
-    <div id="map-bg" class="map-background"></div>
-    <div class="overlay"></div>
-    <div class="scanlines"></div>
+    <div class="terminal-root">
+        <!-- Шапка терминала -->
+        <header class="terminal-header anim-enter" style="--delay: 0ms;">
+            <div class="header-inner">
+                <div class="header-brand">
+                    <img src="assets/logo-front-team.png" alt="Front Team" class="brand-logo">
+                    <span class="header-divider" aria-hidden="true"></span>
+                    <span class="header-section">ТЕРМИНАЛ ПОДКЛЮЧЕНИЯ</span>
+                </div>
 
-    <div class="main-container">
-        <!-- Логотип -->
-        <div id="logo-container" class="logo-wrapper">
-            <img id="logo" src="ft.png" alt="Logo">
-            <div class="logo-glow"></div>
-        </div>
-
-        <!-- Информация о сервере -->
-        <div class="server-info">
-            <h1 id="servername">MILITARY OPERATIONS</h1>
-            <p id="mapname">INITIALIZING...</p>
-        </div>
-
-        <!-- Прогресс бар -->
-        <div class="progress-section">
-            <div class="status-container">
-                <span id="status">Загрузка ресурсов...</span>
-                <span id="percent">0%</span>
+                <div class="connection-pill" id="connection-pill">
+                    <span class="status-dot pulse-dot" aria-hidden="true"></span>
+                    <span class="connection-pill-text" id="connection-pill-text">ПОДКЛЮЧЕНИЕ</span>
+                </div>
             </div>
-            <div class="progress-bg">
-                <div id="progress-bar" class="progress-fill"></div>
+        </header>
+
+        <!-- Основная область: боковая панель и контент -->
+        <main class="terminal-main">
+            <div class="main-inner">
+                <!-- Левая панель: Ход подключения -->
+                <aside class="sidebar-card anim-enter" style="--delay: 80ms;">
+                    <div class="sidebar-top">
+                        <div class="sidebar-heading">
+                            <span class="eyebrow">СТАТУС СЕАНСА</span>
+                            <h2 class="sidebar-title">Ход подключения</h2>
+                        </div>
+
+                        <div class="divider"></div>
+
+                        <nav class="stages-list" aria-label="Этапы загрузки">
+                            <div class="stage-item is-done" data-stage="1">
+                                <span class="stage-num">✓</span>
+                                <span class="stage-label">Связь с сервером</span>
+                                <span class="stage-dot" aria-hidden="true"></span>
+                            </div>
+
+                            <div class="stage-item is-done" data-stage="2">
+                                <span class="stage-num">✓</span>
+                                <span class="stage-label">Проверка ресурсов</span>
+                                <span class="stage-dot" aria-hidden="true"></span>
+                            </div>
+
+                            <div class="stage-item is-active" data-stage="3">
+                                <span class="stage-num">03</span>
+                                <span class="stage-label">Загрузка ресурсов</span>
+                                <span class="stage-dot pulse-dot" aria-hidden="true"></span>
+                            </div>
+
+                            <div class="stage-item is-pending" data-stage="4">
+                                <span class="stage-num">04</span>
+                                <span class="stage-label">Вход в игру</span>
+                                <span class="stage-dot" aria-hidden="true"></span>
+                            </div>
+                        </nav>
+                    </div>
+
+                    <div class="sidebar-help">
+                        <div class="divider"></div>
+                        <div class="help-content">
+                            <span class="help-title">ЕСЛИ ЗАГРУЗКА ЗАВИСЛА</span>
+                            <p class="help-text">
+                                Если индикатор долго не меняется, проверьте соединение и попробуйте подключиться заново из меню игры.
+                            </p>
+                        </div>
+                    </div>
+                </aside>
+
+                <!-- Правая часть: Содержание экрана -->
+                <section class="content-area">
+                    <!-- Вступление -->
+                    <div class="intro-block anim-enter" style="--delay: 140ms;">
+                        <span class="eyebrow" id="server-eyebrow">FRONT TEAM &nbsp;/&nbsp; ВХОД НА СЕРВЕР</span>
+                        <h1 class="hero-title">Подключаем к серверу</h1>
+                        <p class="hero-subtitle" id="hero-subtitle">
+                            Пока игра загружает ресурсы, ознакомьтесь с правилами и подсказками.
+                        </p>
+                    </div>
+
+                    <!-- Загрузка и правила -->
+                    <div class="middle-grid">
+                        <!-- Карточка загрузки ресурсов -->
+                        <div class="loading-card anim-enter" style="--delay: 200ms;">
+                            <div class="hero-media">
+                                <img src="assets/hero-frame.png" alt="Кадр Front Team" class="hero-media-img">
+                                <div class="hero-media-gradient" aria-hidden="true"></div>
+                                <div class="hero-media-scanlines" aria-hidden="true"></div>
+                                <div class="hero-badge">
+                                    <span id="map-badge-text">FRONT TEAM &nbsp;/&nbsp; ИГРОВОЙ СЕРВЕР</span>
+                                </div>
+                            </div>
+
+                            <div class="loading-panel">
+                                <div class="loading-panel-head">
+                                    <span class="loading-stage-title" id="current-stage-title">Загрузка ресурсов</span>
+                                    <span class="loading-stage-counter" id="stage-counter">ЭТАП 03 / 04</span>
+                                </div>
+
+                                <div class="segments-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="65" id="progress-bar">
+                                    <div class="segment is-done" data-seg="1"><span class="segment-fill"></span></div>
+                                    <div class="segment is-done" data-seg="2"><span class="segment-fill"></span></div>
+                                    <div class="segment is-active" data-seg="3"><span class="segment-fill" id="active-segment-fill"></span></div>
+                                    <div class="segment is-pending" data-seg="4"><span class="segment-fill"></span></div>
+                                </div>
+
+                                <p class="loading-status-note" id="loading-status-note">
+                                    Не закрывайте игру до завершения подключения.
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Карточка правил сервера -->
+                        <aside class="rules-card anim-enter" style="--delay: 260ms;">
+                            <div class="rules-header">
+                                <span class="eyebrow">ПЕРЕД ВХОДОМ</span>
+                                <h2 class="rules-title">Правила сервера</h2>
+                            </div>
+
+                            <div class="divider"></div>
+
+                            <div class="rule-row">
+                                <span class="rule-num">01</span>
+                                <div class="rule-body">
+                                    <div class="rule-name">Не стреляйте по своим</div>
+                                    <div class="rule-desc">TeamKill запрещён.</div>
+                                </div>
+                            </div>
+
+                            <div class="divider"></div>
+
+                            <div class="rule-row">
+                                <span class="rule-num">02</span>
+                                <div class="rule-body">
+                                    <div class="rule-name">Не убивайте без причины</div>
+                                    <div class="rule-desc">RDM запрещён.</div>
+                                </div>
+                            </div>
+
+                            <div class="divider"></div>
+
+                            <div class="rule-row">
+                                <span class="rule-num">03</span>
+                                <div class="rule-body">
+                                    <div class="rule-name">Соблюдайте правила RP</div>
+                                    <div class="rule-desc">Избегайте действий, которые нарушают ролевой отыгрыш.</div>
+                                </div>
+                            </div>
+                        </aside>
+                    </div>
+
+                    <!-- Быстрые подсказки -->
+                    <div class="tips-section anim-enter" style="--delay: 320ms;">
+                        <span class="eyebrow">БЫСТРЫЕ ПОДСКАЗКИ</span>
+                        <div class="tips-grid">
+                            <div class="tip-card">
+                                <div class="keycap">F4</div>
+                                <div class="tip-body">
+                                    <div class="tip-title">Правила</div>
+                                    <div class="tip-desc">Откройте правила в меню сервера.</div>
+                                </div>
+                            </div>
+
+                            <div class="tip-card">
+                                <div class="keycap">E</div>
+                                <div class="tip-body">
+                                    <div class="tip-title">Взаимодействие</div>
+                                    <div class="tip-desc">Используйте объекты в игре.</div>
+                                </div>
+                            </div>
+
+                            <div class="tip-card">
+                                <div class="keycap">C</div>
+                                <div class="tip-body">
+                                    <div class="tip-title">Контекстное меню</div>
+                                    <div class="tip-desc">Действия и вид от третьего лица.</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Нижнее уведомление -->
+                    <div class="postload-notice anim-enter" style="--delay: 380ms;">
+                        <span class="notice-dot pulse-dot" aria-hidden="true"></span>
+                        <span class="notice-text">После загрузки игра продолжит вход на сервер.</span>
+                    </div>
+                </section>
             </div>
-        </div>
-    </div>
+        </main>
 
-    <!-- QR Код Discord -->
-    <div class="qr-container">
-        <p>НАШИ DISCORD СЕРВЕРА</p>
-        <img src="qr-code.png" alt="Discord QR Code">
+        <!-- Нижняя строка терминала -->
+        <footer class="terminal-footer anim-enter" style="--delay: 420ms;">
+            <div class="footer-inner">
+                <span class="footer-brand">FRONT TEAM</span>
+                <span class="footer-meta" id="footer-meta">ИГРОВОЙ СЕРВЕР &nbsp;/&nbsp; ЭКРАН ПОДКЛЮЧЕНИЯ</span>
+            </div>
+        </footer>
     </div>
-
-    <!-- Музыкальный плеер -->
-    <!-- Пользователь закинет свою музыку сюда, пока ставим заглушку -->
-    <audio id="loading-music"></audio>
 
     <script src="script.js"></script>
 </body>
